@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Master Pro</title>
+
+<script src="https://aframe.io/releases/1.4.0/aframe.min.js"></script>
+
+<style>
+
+:root {
+--bg:#0f172a;
+--primary:#f838df6d;
+--danger:#ef4444;
+--card-back:linear-gradient(135deg,#63f1e8,#a955f7fb);
+--glass:rgba(255,255,255,0.1);
+}
+
+*{
+box-sizing:border-box;
+margin:0;
+padding:0;
+}
+
+body{
+background:var(--bg);
+color:white;
+font-family:'Segoe UI',sans-serif;
+height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+overflow:hidden;
+}
+
+/* ESCENA 3D */
+
+a-scene{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+z-index:0;
+}
+
+/* CONTENEDOR */
+
+.game-container{
+position:absolute;
+top:50%;
+left:50%;
+transform:translate(-50%,-50%);
+z-index:10;
+width:100%;
+max-width:450px;
+display:flex;
+flex-direction:column;
+gap:20px;
+padding:15px;
+}
+
+/* SPLASH */
+
+.modal-full{
+position:fixed;
+inset:0;
+z-index:20;
+background:radial-gradient(circle,#1e293b,#020617);
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+}
+
+.game-title{
+font-size:3rem;
+text-align:center;
+margin-bottom:2rem;
+}
+
+.game-title span{
+display:block;
+color:var(--primary);
+font-size:4rem;
+}
+
+/* HUD */
+
+.hud{
+display:flex;
+gap:10px;
+}
+
+.pill{
+background:var(--glass);
+padding:10px 15px;
+border-radius:12px;
+border:1px solid rgba(255,255,255,0.1);
+flex:1;
+text-align:center;
+font-weight:bold;
+}
+
+/* TABLERO */
+
+.grid-board{
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:10px;
+}
+
+/* CARTAS */
+
+.carta{
+aspect-ratio:1/1;
+position:relative;
+cursor:pointer;
+transform-style:preserve-3d;
+transition:transform .5s;
+}
+
+.carta.revelada{
+transform:rotateY(180deg);
+}
+
+.face{
+position:absolute;
+width:100%;
+height:100%;
+backface-visibility:hidden;
+border-radius:12px;
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:2rem;
+box-shadow:0 4px 10px rgba(0,0,0,.3);
+}
+
+.back{
+background:var(--card-back);
+border:2px solid rgba(255,255,255,.2);
+}
+
+.front{
+background:white;
+transform:rotateY(180deg);
+}
+
+/* MODALES */
+
+.modal-overlay{
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.9);
+display:none;
+justify-content:center;
+align-items:center;
+z-index:30;
+}
+
+.card-result{
+background:#1e293b;
+padding:30px;
+border-radius:20px;
+text-align:center;
+border:2px solid var(--primary);
+width:85%;
+max-width:350px;
+}
+
+.card-result.danger{
+border-color:var(--danger);
+}
+
+/* BOTONES */
+
+.btn-main-play{
+background:var(--primary);
+border:none;
+padding:15px 35px;
+border-radius:50px;
+font-weight:bold;
+font-size:1.2rem;
+cursor:pointer;
+box-shadow:0 5px 15px rgba(56,189,248,.4);
+}
+
+.footer-controls{
+display:flex;
+gap:10px;
+}
+
+.btn-action{
+flex:1;
+padding:10px;
+border-radius:10px;
+border:none;
+background:var(--glass);
+color:white;
+cursor:pointer;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- ESCENA 3D -->
+<a-scene embedded>
+
+<a-sky color="#020617"></a-sky>
+
+<a-plane
+position="0 0 -4"
+rotation="-90 0 0"
+width="30"
+height="30"
+color="#0f172a">
+</a-plane>
+
+<a-entity light="type:ambient; intensity:0.8"></a-entity>
+<a-entity light="type:directional; intensity:1" position="2 4 3"></a-entity>
+
+<a-camera position="0 1.6 4"></a-camera>
+
+</a-scene>
+
+<section id="pantallaInicio" class="modal-full">
+<h1 class="game-title">MEMORY<span>MASTER</span></h1>
+<button class="btn-main-play" onclick="iniciarJuego()">¡JUGAR!</button>
+</section>
+
+<main class="game-container">
+
+<header class="hud">
+
+<div class="pill">
+⭐ SCORE: <span id="puntos">0</span>
+</div>
+
+<div class="pill timer">
+⏳ <span id="tiempo">60</span>s
+</div>
+
+</header>
+
+<div id="tablero" class="grid-board"></div>
+
+<nav class="footer-controls">
+
+<button class="btn-action" onclick="reiniciarJuego()">
+🔄 Reiniciar
+</button>
+
+<button class="btn-action" onclick="salirAlMenu()">
+🏠 Menú
+</button>
+
+</nav>
+
+</main>
+
+<div id="victoria" class="modal-overlay">
+<div class="card-result">
+<h2>🏆 ¡EXCELENTE!</h2>
+<p>Puntuación lograda:</p>
+<h3 id="puntuacionFinal">0</h3>
+
+<button class="btn-main-play" onclick="reiniciarJuego()">
+SIGUIENTE NIVEL
+</button>
+</div>
+</div>
+
+<div id="finJuego" class="modal-overlay">
+<div class="card-result danger">
+<h2>⏰ TIEMPO AGOTADO</h2>
+<p>¡Inténtalo de nuevo!</p>
+
+<button class="btn-main-play" onclick="reiniciarJuego()">
+REINTENTAR
+</button>
+</div>
+</div>
+
+<audio id="sonidoVoltear" src="carta.mp3"></audio>
+<audio id="sonidoAcierto" src="acierto.mp3"></audio>
+<audio id="sonidoVictoria" src="victoria.mp3"></audio>
+
+<script>
+
+const SIMBOLOS=[
+"🐶","🐱","🐭","🐹","🐰","🦊",
+"🐻","🐼","🐨","🐯","🦁","🐸"
+];
+
+let estado={
+cartas:[...SIMBOLOS,...SIMBOLOS],
+primera:null,
+segunda:null,
+bloqueo:false,
+puntos:0,
+tiempo:60,
+parejas:0,
+timer:null
+};
+
+function mezclar(){
+for(let i=estado.cartas.length-1;i>0;i--){
+const j=Math.floor(Math.random()*(i+1));
+[estado.cartas[i],estado.cartas[j]]=[estado.cartas[j],estado.cartas[i]];
+}
+}
+
+function crearTablero(){
+
+const tablero=document.getElementById("tablero");
+tablero.innerHTML="";
+
+mezclar();
+
+estado.cartas.forEach(simbolo=>{
+
+const carta=document.createElement("div");
+carta.className="carta";
+carta.dataset.simbolo=simbolo;
+
+carta.innerHTML=`
+<div class="face front">${simbolo}</div>
+<div class="face back">❓</div>
+`;
+
+carta.onclick=()=>voltear(carta);
+
+tablero.appendChild(carta);
+
+});
+
+}
+
+function voltear(carta){
+
+if(estado.bloqueo || carta===estado.primera || carta.classList.contains("revelada")) return;
+
+document.getElementById("sonidoVoltear").play();
+
+carta.classList.add("revelada");
+
+if(!estado.primera){
+estado.primera=carta;
+return;
+}
+
+estado.segunda=carta;
+estado.bloqueo=true;
+
+if(estado.primera.dataset.simbolo===estado.segunda.dataset.simbolo){
+
+document.getElementById("sonidoAcierto").play();
+
+estado.puntos+=10;
+document.getElementById("puntos").textContent=estado.puntos;
+
+estado.parejas++;
+
+resetTurno();
+
+if(estado.parejas===SIMBOLOS.length){
+finalizar(true);
+}
+
+}else{
+
+setTimeout(()=>{
+
+estado.primera.classList.remove("revelada");
+estado.segunda.classList.remove("revelada");
+
+resetTurno();
+
+},800);
+
+}
+
+}
+
+function resetTurno(){
+estado.primera=null;
+estado.segunda=null;
+estado.bloqueo=false;
+}
+
+function iniciarJuego(){
+
+clearInterval(estado.timer);
+
+estado.puntos=0;
+estado.tiempo=60;
+estado.parejas=0;
+
+document.getElementById("puntos").textContent="0";
+document.getElementById("tiempo").textContent="60";
+
+document.getElementById("pantallaInicio").style.display="none";
+document.getElementById("victoria").style.display="none";
+document.getElementById("finJuego").style.display="none";
+
+crearTablero();
+
+estado.timer=setInterval(()=>{
+
+estado.tiempo--;
+document.getElementById("tiempo").textContent=estado.tiempo;
+
+if(estado.tiempo<=0){
+finalizar(false);
+}
+
+},1000);
+
+}
+
+function finalizar(ganado){
+
+clearInterval(estado.timer);
+estado.bloqueo=true;
+
+if(ganado){
+
+document.getElementById("sonidoVictoria").play();
+
+document.getElementById("puntuacionFinal").textContent=estado.puntos;
+
+document.getElementById("victoria").style.display="flex";
+
+}else{
+
+document.getElementById("finJuego").style.display="flex";
+
+}
+
+}
+
+function reiniciarJuego(){
+iniciarJuego();
+}
+
+function salirAlMenu(){
+
+clearInterval(estado.timer);
+
+document.getElementById("victoria").style.display="none";
+document.getElementById("finJuego").style.display="none";
+
+document.getElementById("pantallaInicio").style.display="flex";
+
+}
+
+</script>
+
+</body>
+</html>
